@@ -7,3 +7,6 @@
 @import "./styles/ouvidoria.css";
 @import "./styles/transparencia.css";
 @import "./styles/vereadores.css";
+
+@tailwind components;
+@tailwind utilities;

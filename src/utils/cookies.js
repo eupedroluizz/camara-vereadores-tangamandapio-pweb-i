@@ -5,7 +5,8 @@ export function setCookie(nome, valor, dias = 30) {
     date.setTime(date.getTime() + dias * 24 * 60 * 60 * 1000);
     expires = "; expires=" + date.toUTCString();
   }
-  document.cookie = `${nome}=${encodeURIComponent(valor || "")}${expires}; path=/; SameSite=Lax`;
+  const valorSeguro = valor ?? "";
+  document.cookie = `${nome}=${encodeURIComponent(String(valorSeguro))}${expires}; path=/; SameSite=Lax`;
 }
 
 export function getCookie(nome) {
@@ -15,12 +16,17 @@ export function getCookie(nome) {
     let c = ca[i];
     while (c.charAt(0) === " ") c = c.substring(1, c.length);
     if (c.indexOf(nameEQ) === 0) {
-      return decodeURIComponent(c.substring(nameEQ.length, c.length));
+      const bruto = c.substring(nameEQ.length, c.length);
+      try {
+        return decodeURIComponent(bruto);
+      } catch {
+        return bruto;
+      }
     }
   }
   return null;
 }
 
 export function deleteCookie(nome) {
-  document.cookie = `${nome}=; Max-Age=-99999999; path=/;`;
+  document.cookie = `${nome}=; Max-Age=-99999999; path=/; SameSite=Lax`;
 }

@@ -1,46 +1,121 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { Link, useLocation } from "react-router-dom";
 import Navbar from "./Navbar";
+import { storage } from "../utils/storage";
+
+const normalizarTexto = (texto) =>
+  texto
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 
 export default function Header() {
+  const location = useLocation();
   const [termoBusca, setTermoBusca] = useState("");
   const [mensagemBusca, setMensagemBusca] = useState("");
-  const [tamanhoFonte, setTamanhoFonte] = useState(16);
+  const [tamanhoFonte, setTamanhoFonte] = useState(() => {
+    const salva = storage.getLocal("tamanhoFonte", "16");
+    const valor = parseInt(salva, 10);
+    if (Number.isNaN(valor)) return 16;
+    return Math.min(22, Math.max(12, valor));
+  });
 
   useEffect(() => {
-    const salva = localStorage.getItem("tamanhoFonte");
-    if (salva) {
-      const valor = parseInt(salva, 10);
-      setTamanhoFonte(valor);
-      document.documentElement.style.fontSize = `${valor}px`;
-    }
+    document.documentElement.style.fontSize = `${tamanhoFonte}px`;
+    storage.setLocal("tamanhoFonte", tamanhoFonte.toString());
+  }, [tamanhoFonte]);
+
+  const limparDestaques = useCallback(() => {
+    document.querySelectorAll(".resultado-busca").forEach((el) => {
+      el.classList.remove("resultado-busca");
+    });
   }, []);
 
+  useEffect(() => {
+    limparDestaques();
+    setMensagemBusca("");
+    setTermoBusca("");
+  }, [location.pathname, limparDestaques]);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        limparDestaques();
+        setMensagemBusca("");
+        setTermoBusca("");
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [limparDestaques]);
+
   const alterarFonte = (delta) => {
-    setTamanhoFonte((prev) => {
-      const novo = Math.min(22, Math.max(12, prev + delta));
-      document.documentElement.style.fontSize = `${novo}px`;
-      localStorage.setItem("tamanhoFonte", novo.toString());
-      return novo;
-    });
+    setTamanhoFonte((prev) => Math.min(22, Math.max(12, prev + delta)));
   };
 
   const handleBusca = (e) => {
     e.preventDefault();
-    if (!termoBusca.trim()) {
-      setMensagemBusca("Digite um termo para pesquisar no portal.");
+    limparDestaques();
+
+    const termoLimpo = termoBusca.trim();
+    if (!termoLimpo) {
+      setMensagemBusca("Digite um termo para pesquisar nesta página.");
+      return;
+    }
+
+    const termoNorm = normalizarTexto(termoLimpo);
+    const elementos = document.querySelectorAll(
+      "main article, main .cartao-numero, main .tabela-dados tbody tr, main .lista-manifestacoes li"
+    );
+
+    let encontrados = 0;
+    let primeiroResultado = null;
+
+    elementos.forEach((el) => {
+      const textoEl = normalizarTexto(el.textContent || "");
+      const img = el.querySelector("img");
+      const altImg = img ? normalizarTexto(img.getAttribute("alt") || "") : "";
+
+      if (textoEl.includes(termoNorm) || altImg.includes(termoNorm)) {
+        el.classList.add("resultado-busca");
+        encontrados += 1;
+        if (!primeiroResultado) {
+          primeiroResultado = el;
+        }
+      }
+    });
+
+    if (encontrados > 0) {
+      setMensagemBusca(
+        `${encontrados} resultado${encontrados > 1 ? "s" : ""} encontrado${encontrados > 1 ? "s" : ""} para "${termoLimpo}". (Pressione ESC para limpar)`
+      );
+      primeiroResultado.scrollIntoView({ behavior: "smooth", block: "center" });
     } else {
-      setMensagemBusca(`Buscando por: "${termoBusca}" no portal.`);
+      setMensagemBusca(
+        `Nenhum resultado encontrado nesta página para "${termoLimpo}".`
+      );
+    }
+  };
+
+  const handleInputChange = (e) => {
+    const novoValor = e.target.value;
+    setTermoBusca(novoValor);
+    if (!novoValor.trim()) {
+      limparDestaques();
+      setMensagemBusca("");
     }
   };
 
   return (
-    <header id="topo" className="cabecalho-principal">
+    <header id="topo" className="cabecalho-principal shadow-sm">
       <div className="barra-acessibilidade">
         <div className="conteiner">
           <button
             id="diminuir-fonte"
             type="button"
             aria-label="Diminuir tamanho da fonte"
+            disabled={tamanhoFonte <= 12}
+            className="disabled:opacity-50"
             onClick={() => alterarFonte(-2)}
           >
             A-
@@ -49,6 +124,8 @@ export default function Header() {
             id="aumentar-fonte"
             type="button"
             aria-label="Aumentar tamanho da fonte"
+            disabled={tamanhoFonte >= 22}
+            className="disabled:opacity-50"
             onClick={() => alterarFonte(2)}
           >
             A+
@@ -59,7 +136,11 @@ export default function Header() {
       <div className="barra-topo conteiner">
         <div className="logomarca">
           <div className="logomarca-texto">
-            <h1>Câmara Municipal de Tangamandápio</h1>
+            <h1>
+              <Link to="/" className="hover:opacity-90 transition-opacity">
+                Câmara Municipal de Tangamandápio
+              </Link>
+            </h1>
           </div>
         </div>
 
@@ -72,9 +153,9 @@ export default function Header() {
               id="campo-busca"
               type="search"
               name="q"
-              placeholder="Buscar no portal..."
+              placeholder="Buscar nesta página..."
               value={termoBusca}
-              onChange={(e) => setTermoBusca(e.target.value)}
+              onChange={handleInputChange}
             />
             <button type="submit" aria-label="Realizar busca">
               <img
@@ -90,11 +171,13 @@ export default function Header() {
       </div>
 
       <Navbar />
-      {mensagemBusca && (
-        <p id="mensagem-busca" className="mensagem-busca" aria-live="polite">
-          {mensagemBusca}
-        </p>
-      )}
+      <p
+        id="mensagem-busca"
+        className={`mensagem-busca ${mensagemBusca ? "py-2 px-4 bg-emerald-50 border-b border-emerald-200" : ""}`}
+        aria-live="polite"
+      >
+        {mensagemBusca}
+      </p>
     </header>
   );
 }

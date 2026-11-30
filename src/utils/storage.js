@@ -3,10 +3,17 @@ export const storage = {
     try {
       const item = localStorage.getItem(chave);
       if (item === null) return padrao;
-      try {
-        return JSON.parse(item);
-      } catch {
+      if (typeof padrao === "string") {
         return item;
+      }
+      try {
+        const parsed = JSON.parse(item);
+        if (Array.isArray(padrao)) {
+          return Array.isArray(parsed) ? parsed : padrao;
+        }
+        return parsed !== null && parsed !== undefined ? parsed : padrao;
+      } catch {
+        return Array.isArray(padrao) ? padrao : item;
       }
     } catch {
       return padrao;
@@ -20,6 +27,13 @@ export const storage = {
       console.error("Erro ao salvar no localStorage:", e);
     }
   },
+  removeLocal(chave) {
+    try {
+      localStorage.removeItem(chave);
+    } catch (e) {
+      console.error("Erro ao remover do localStorage:", e);
+    }
+  },
   getSession(chave, padrao = null) {
     try {
       const val = sessionStorage.getItem(chave);
@@ -30,9 +44,16 @@ export const storage = {
   },
   setSession(chave, valor) {
     try {
-      sessionStorage.setItem(chave, valor);
+      sessionStorage.setItem(chave, String(valor));
     } catch (e) {
       console.error("Erro ao salvar no sessionStorage:", e);
+    }
+  },
+  removeSession(chave) {
+    try {
+      sessionStorage.removeItem(chave);
+    } catch (e) {
+      console.error("Erro ao remover do sessionStorage:", e);
     }
   }
 };

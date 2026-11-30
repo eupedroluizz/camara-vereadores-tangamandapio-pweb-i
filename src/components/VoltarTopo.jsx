@@ -5,14 +5,11 @@ export default function VoltarTopo() {
 
   useEffect(() => {
     const monitorarScroll = () => {
-      if (window.scrollY > 300) {
-        setVisivel(true);
-      } else {
-        setVisivel(false);
-      }
+      setVisivel(window.scrollY > 300);
     };
 
-    window.addEventListener("scroll", monitorarScroll);
+    monitorarScroll();
+    window.addEventListener("scroll", monitorarScroll, { passive: true });
     return () => window.removeEventListener("scroll", monitorarScroll);
   }, []);
 
@@ -24,7 +21,7 @@ export default function VoltarTopo() {
   return (
     <a
       id="voltar-topo"
-      className={`voltar-topo ${visivel ? "visivel" : ""}`}
+      className={`voltar-topo z-40 shadow-lg transition-colors ${visivel ? "visivel" : ""}`}
       href="#topo"
       aria-label="Voltar ao topo da página"
       onClick={voltarAoTopo}
